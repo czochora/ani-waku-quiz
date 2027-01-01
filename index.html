@@ -288,6 +288,17 @@ header{background:linear-gradient(90deg,#16283f,#2456a6);backdrop-filter:none}
 @media (max-width:600px){.example .fields.r1{grid-template-columns:repeat(3,1fr)}.example .fields.r2{grid-template-columns:repeat(2,1fr)}}
 
 .example-note .hit-names{color:#538d4e}
+
+#solvedlist .solved-item{display:block;padding:0;border-bottom:1px solid #eee}
+.solved-head{display:flex;gap:12px;align-items:center;width:100%;background:none;border:none;padding:9px 6px;font:inherit;font-weight:700;text-align:left;cursor:pointer;color:inherit}
+.solved-head .chev{margin-left:auto;color:#787c7e;transition:transform .15s}
+.solved-head.open .chev{transform:rotate(180deg)}
+.solved-log{list-style:none;margin:0;padding:2px 6px 12px 44px;font-weight:400}
+.solved-log li{display:flex;gap:10px;align-items:baseline;padding:5px 0;border-bottom:1px dashed #f0f0f0;font-size:14px}
+.solved-log li:last-child{border-bottom:none}
+.solved-log .ln{flex:none;width:22px;color:#999;font-size:12px;font-weight:700;text-align:right}
+.solved-log .badge{margin-left:auto}
+.solved-log .hintmark{color:#787c7e;font-weight:700}
 </style>
 </head>
 <body>
@@ -443,6 +454,7 @@ const disp=v=>Array.isArray(v)?v.join('・'):v;
 const match=(a,b)=>Array.isArray(a)?a.some(x=>b.includes(x)):a===b;
 
 let works=[],allWorks=[],target=null,known={},guessesLeft=20,hintsLeft=5,solved=[],over=false;
+let curLog=[],solvedLog=[];
 let usedIds=new Set(),guessedIds=new Set(),runCond='',runHash='',courTouched=false,giveupArmed=false,giveupTimer=null;
 
 /* ---------- data ---------- */
@@ -566,7 +578,7 @@ function newQuestion(){
   const rest=works.filter(w=>!usedIds.has(w.id));
   target=rest[Math.floor(Math.random()*rest.length)];
   usedIds.add(target.id);
-  known={};over=false;guessedIds=new Set();courTouched=false;
+  known={};over=false;guessedIds=new Set();courTouched=false;curLog=[];
   $('rows').innerHTML='';
   $('historyEmpty').hidden=false;
   $('historyTitle').textContent='回答履歴';
@@ -590,7 +602,7 @@ $('go').onclick=()=>{
   allWorks=POOL.map(w=>({...w,_s:statusOf(w)}));
   $('candy').innerHTML='<option value="">年</option>';
   for(let y=+$('y0').value;y<=+$('y1').value;y++)$('candy').add(new Option(y+'年',y));
-  guessesLeft=20;hintsLeft=5;solved=[];usedIds=new Set();
+  guessesLeft=20;hintsLeft=5;solved=[];solvedLog=[];usedIds=new Set();
   $('start').hidden=true;$('result').hidden=true;$('game').hidden=false;$('stats').hidden=false;
   newQuestion();
   $('q').focus();
@@ -639,6 +651,7 @@ function doGuess(){
   };
   const body=fieldsHTML(cell);
   const correct=w.id===target.id;
+  curLog.push({t:w.t,hits,correct});
   const card=document.createElement('div');
   card.className='card guess-card new';
   card.innerHTML='<div class="guess-head"><span class="t">'+esc(w.t)+'</span>'
@@ -651,7 +664,7 @@ function doGuess(){
   renderCands();
 
   if(correct){
-    solved.push(target);
+    solved.push(target);solvedLog.push({title:target.t,log:curLog.slice()});
     finishQuestion('correct');
     return;
   }
@@ -666,7 +679,7 @@ $('hint').onclick=()=>{
   if(over||hintsLeft<=0)return;
   const rest=FIELDS.map(f=>f[0]).filter(k=>!(k in known));
   if(!rest.length)return;
-  hintsLeft--;
+  hintsLeft--;curLog.push({hint:true});
   const k=rest[Math.floor(Math.random()*rest.length)];
   known[k]=target._s[k];
   renderTarget(new Set([k]));
@@ -698,8 +711,22 @@ function showResult(titles){
   $('start').hidden=true;$('game').hidden=true;$('stats').hidden=true;$('result').hidden=false;
   $('resultCount').textContent=titles.length+'問正解';
   $('solvedlist').innerHTML=titles.length
-    ? titles.map((t,i)=>'<div><span class="no">'+(i+1)+'</span><span>'+esc(t)+'</span></div>').join('')
+    ? titles.map((t,i)=>{
+        const rec=solvedLog[i];
+        const head='<span class="no">'+(i+1)+'</span><span>'+esc(t)+'</span>';
+        if(!rec)return '<div>'+head+'</div>';
+        const items=rec.log.map((e,j)=>e.hint
+          ? '<li><span class="ln">'+(j+1)+'</span><span class="hintmark">ヒント</span></li>'
+          : '<li><span class="ln">'+(j+1)+'</span><span>'+esc(e.t)+'</span><span class="badge '+(e.correct?'correct':e.hits?'some':'')+'">'+(e.correct?'正解':e.hits+'項目一致')+'</span></li>').join('');
+        return '<div class="solved-item"><button type="button" class="solved-head" data-i="'+i+'">'+head+'<span class="chev">▾</span></button>'
+          +'<ol class="solved-log" hidden>'+items+'</ol></div>';
+      }).join('')
     : '<div class="none">正解した作品はありません</div>';
+  document.querySelectorAll('.solved-head').forEach(btn=>btn.onclick=()=>{
+    const log=btn.nextElementSibling;
+    log.hidden=!log.hidden;
+    btn.classList.toggle('open',!log.hidden);
+  });
   window.scrollTo(0,0);
 }
 function endRun(){over=true;showResult(solved.map(w=>w.t));}
