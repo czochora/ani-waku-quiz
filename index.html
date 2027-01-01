@@ -620,7 +620,7 @@ $('go').onclick=()=>{
 
 function finishQuestion(kind){
   over=true;
-  runLog.push({title:target.t,kind,log:curLog.slice()});
+  runLog.push({id:target.id,title:target.t,kind,log:curLog.slice()});
   FIELDS.forEach(([k])=>known[k]=target._s[k]);
   renderTarget();
   $('targetQ').textContent=target.t;
@@ -718,10 +718,10 @@ $('giveup').onclick=()=>{
 };
 
 /* ---------- result / share ---------- */
-function showResult(titles){
+function showResult(titles,sharedItems){
   $('start').hidden=true;$('game').hidden=true;$('stats').hidden=true;$('result').hidden=false;
   $('resultCount').textContent=titles.length+'問正解';
-  const items=runLog.length?runLog:titles.map(t=>({title:t,kind:'correct',log:null}));
+  const items=sharedItems||(runLog.length?runLog:titles.map(t=>({title:t,kind:'correct',log:null})));
   $('solvedlist').innerHTML=items.length
     ? items.map((rec,i)=>{
         const badge=rec.kind==='correct'?'<span class="badge correct">正解</span>'
@@ -745,7 +745,9 @@ function showResult(titles){
 }
 function endRun(){over=true;showResult(solved.map(w=>w.t));}
 function resultURL(){
-  const ids=solved.map(w=>w.id.toString(36)).join('.');
+  const ids=runLog.length
+    ? runLog.map(r=>r.id.toString(36)+(r.kind==='correct'?'c':r.kind==='giveup'?'g':'e')).join('.')
+    : solved.map(w=>w.id.toString(36)).join('.');
   return location.href.split('#')[0]+'#r='+ids;
 }
 $('share').onclick=()=>{
@@ -765,11 +767,18 @@ $('again').onclick=()=>{
     if(!o)return;
     m=o;
   }
-  const titles=m[1]?m[1].split('.').map(s=>{const w=POOL.find(x=>x.id===parseInt(s,36));return w?w.t:'？';}):[];
-  solved=m[1]?m[1].split('.').map(x=>({id:parseInt(x,36)})):[];
+  const entries=m[1]?m[1].split('.'):[];
+  const parsed=entries.map(e=>{
+    const mm=e.match(/^([0-9a-z]+)([cge])$/);
+    return mm?{id:parseInt(mm[1],36),kind:mm[2]==='c'?'correct':mm[2]==='g'?'giveup':'end'}
+             :{id:parseInt(e,36),kind:'correct'};
+  });
+  const titles=parsed.filter(p=>p.kind==='correct').map(p=>{const w=POOL.find(x=>x.id===p.id);return w?w.t:'？';});
+  solved=parsed.filter(p=>p.kind==='correct').map(p=>({id:p.id}));
   const cond=m[2]?m[2]+'〜'+m[3]+'年':'';
   runCond=cond;runHash=m[2]?','+m[2]+','+m[3]:'';
-  showResult(titles);
+  const sharedItems=parsed.map(p=>{const w=POOL.find(x=>x.id===p.id);return{title:w?w.t:'？',kind:p.kind,log:null};});
+  showResult(titles,sharedItems.length?sharedItems:null);
 })();
 </script>
 </body>
