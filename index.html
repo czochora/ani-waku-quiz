@@ -732,7 +732,7 @@ function showResult(titles){
 function endRun(){over=true;showResult(solved.map(w=>w.t));}
 function resultURL(){
   const ids=solved.map(w=>w.id.toString(36)).join('.');
-  return location.href.split('#')[0]+'#r='+ids+runHash;
+  return location.href.split('#')[0]+'#r='+ids;
 }
 $('share').onclick=()=>{
   const url=/^https?:$/.test(location.protocol)?'\n'+resultURL():'';
